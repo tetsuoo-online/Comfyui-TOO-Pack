@@ -41,6 +41,11 @@ class FileNaming:
     OUTPUT_NODE = True
     CATEGORY = "🔵TOO-Pack/image"
 
+    @classmethod
+    def IS_CHANGED(cls, extra_pnginfo=None, unique_id=None, **kwargs):
+        config = cls()._get_config(extra_pnginfo, unique_id)
+        return hashlib.sha256(json.dumps(config, sort_keys=True, default=str).encode()).hexdigest()
+
     def _parse_date_tokens(self, text, now=None):
         if not text:
             return text
@@ -75,30 +80,38 @@ class FileNaming:
             return os.path.join(clean_directory, clean_filename)
         return clean_filename
     
+    MODEL_FOLDERS = ("checkpoints", "diffusion_models", "unet", "loras")
+
+    def _find_model_file(self, filepath):
+        if os.path.isfile(filepath):
+            return filepath
+        for folder in self.MODEL_FOLDERS:
+            try:
+                full_path = folder_paths.get_full_path(folder, filepath)
+            except Exception:
+                continue
+            if full_path and os.path.isfile(full_path):
+                return full_path
+        return None
+
+    _hash_cache = {}
+
     def _calculate_file_hash(self, filepath, hash_length=12):
         try:
-            possible_paths = []
-            if os.path.isfile(filepath):
-                possible_paths.append(filepath)
-            else:
-                checkpoints_dir = folder_paths.get_folder_paths("checkpoints")
-                for cp_dir in checkpoints_dir:
-                    full_path = os.path.join(cp_dir, filepath)
-                    if os.path.isfile(full_path):
-                        possible_paths.append(full_path)
-                loras_dir = folder_paths.get_folder_paths("loras")
-                for lora_dir in loras_dir:
-                    full_path = os.path.join(lora_dir, filepath)
-                    if os.path.isfile(full_path):
-                        possible_paths.append(full_path)
-            if not possible_paths:
+            actual_path = self._find_model_file(filepath)
+            if not actual_path:
                 return ""
-            actual_path = possible_paths[0]
-            sha256_hash = hashlib.sha256()
-            with open(actual_path, "rb") as f:
-                for byte_block in iter(lambda: f.read(4096), b""):
-                    sha256_hash.update(byte_block)
-            return sha256_hash.hexdigest()[:hash_length]
+            st = os.stat(actual_path)
+            key = ("file", actual_path, st.st_size, st.st_mtime_ns)
+            full_hash = self._hash_cache.get(key)
+            if full_hash is None:
+                sha256_hash = hashlib.sha256()
+                with open(actual_path, "rb") as f:
+                    for byte_block in iter(lambda: f.read(1024 * 1024), b""):
+                        sha256_hash.update(byte_block)
+                full_hash = sha256_hash.hexdigest()
+                self._hash_cache[key] = full_hash
+            return full_hash[:hash_length]
         except Exception as e:
             print(f"Warning: Could not calculate hash for {filepath}: {e}")
             return ""
@@ -109,33 +122,25 @@ class FileNaming:
         Returns first 12 characters of the hash.
         """
         try:
-            possible_paths = []
-            if os.path.isfile(filepath):
-                possible_paths.append(filepath)
-            else:
-                checkpoints_dir = folder_paths.get_folder_paths("checkpoints")
-                for cp_dir in checkpoints_dir:
-                    full_path = os.path.join(cp_dir, filepath)
-                    if os.path.isfile(full_path):
-                        possible_paths.append(full_path)
-                loras_dir = folder_paths.get_folder_paths("loras")
-                for lora_dir in loras_dir:
-                    full_path = os.path.join(lora_dir, filepath)
-                    if os.path.isfile(full_path):
-                        possible_paths.append(full_path)
-            if not possible_paths:
+            actual_path = self._find_model_file(filepath)
+            if not actual_path:
                 return ""
-            actual_path = possible_paths[0]
-            hash_sha256 = hashlib.sha256()
-            blksize = 1024 * 1024
-            with open(actual_path, "rb") as f:
-                header = f.read(8)
-                n = int.from_bytes(header, "little")
-                offset = n + 8
-                f.seek(offset)
-                for chunk in iter(lambda: f.read(blksize), b""):
-                    hash_sha256.update(chunk)
-            return hash_sha256.hexdigest()[:12]
+            st = os.stat(actual_path)
+            key = ("lora", actual_path, st.st_size, st.st_mtime_ns)
+            full_hash = self._hash_cache.get(key)
+            if full_hash is None:
+                hash_sha256 = hashlib.sha256()
+                blksize = 1024 * 1024
+                with open(actual_path, "rb") as f:
+                    header = f.read(8)
+                    n = int.from_bytes(header, "little")
+                    offset = n + 8
+                    f.seek(offset)
+                    for chunk in iter(lambda: f.read(blksize), b""):
+                        hash_sha256.update(chunk)
+                full_hash = hash_sha256.hexdigest()
+                self._hash_cache[key] = full_hash
+            return full_hash[:12]
         except Exception as e:
             print(f"Warning: Could not calculate lora hash for {filepath}: {e}")
             return ""
@@ -235,7 +240,7 @@ class FileNaming:
                 if isinstance(value, str) and '\n' in value:
                     lines = [line.strip() for line in value.split('\n') if line.strip()]
                     return lines if lines else ""
-                return str(value) if value else ""
+                return str(value) if value is not None and value != "" else ""
             return ""
 
         else:
@@ -256,7 +261,7 @@ class FileNaming:
                     if isinstance(value, str) and '\n' in value:
                         lines = [line.strip() for line in value.split('\n') if line.strip()]
                         return lines if lines else ""
-                    return str(value) if value else ""
+                    return str(value) if value is not None and value != "" else ""
             return ""
 
     def resolve_template_value(self, value, prompt, meta_dict, date_vars, any_values):
@@ -290,7 +295,7 @@ class FileNaming:
                 if result and ('\\' in result or '/' in result or result.endswith(('.safetensors', '.ckpt', '.pt', '.pth', '.bin'))):
                     result = os.path.splitext(os.path.basename(result))[0]
                 return result if result else None
-        if token in meta_dict and meta_dict[token]:
+        if token in meta_dict and meta_dict[token] is not None and meta_dict[token] != "":
             return self._convert_to_str(meta_dict[token])
         return None
     
@@ -301,14 +306,14 @@ class FileNaming:
             return date_vars[token]
         if ":" in token and (token.startswith("#") or not token.startswith("%")):
             return self._extract_from_prompt(token, prompt)
-        if token in meta_dict and meta_dict[token]:
+        if token in meta_dict and meta_dict[token] is not None and meta_dict[token] != "":
             return meta_dict[token]
         return None
 
     def _convert_to_str(self, val):
         if isinstance(val, list):
             return " ".join(" ".join(str(v).split()) for v in val)
-        result = str(val) if val else ""
+        result = str(val) if val is not None and val != "" else ""
         return " ".join(result.split())
     
     def resolve_for_metadata(self, value, prompt, meta_dict, date_vars, any_values):
