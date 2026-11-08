@@ -43,10 +43,6 @@ class ColorInput:
 
 
 # Node registration
-NODE_CLASS_MAPPINGS = {
-    "ColorInput": ColorInput
-}
+NODE_CLASS_MAPPINGS = { "ColorInput": ColorInput }
 
-NODE_DISPLAY_NAME_MAPPINGS = {
-    "ColorInput": "Color Input"
-}
+NODE_DISPLAY_NAME_MAPPINGS = { "ColorInput": "TOO Color Input 🎨" }

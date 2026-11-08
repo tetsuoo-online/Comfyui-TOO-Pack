@@ -420,6 +420,8 @@ nodeType.prototype.startPicking = function(targetWidget) {
 
             nodeType.prototype.buildUI = function() {
                 this.widgets = [];
+                this._buildGen = (this._buildGen || 0) + 1;
+                const gen = this._buildGen;
 				
 				const collapseAllBtn = this.addWidget("button", "▲ Collapse all", null, () => {
 				// Liste de toutes les propriétés de collapse
@@ -545,17 +547,17 @@ nodeType.prototype.startPicking = function(targetWidget) {
                     for (let i = 0; i < this.data_fields.length; i++) {
                         const field = this.data_fields[i];
 
-                        const nameWidget = this.addWidget("text", `data_name_${i}`, field.name, (v) => {
+                        const nameWidget = this.addWidget("text", `data_name_${gen}_${i}`, field.name, (v) => {
                             this.data_fields[i].name = v;
 							this.setDirtyCanvas(true, true);
                         });
                         nameWidget.label = "name";
 
-                        addTextWithPicker(`data_value_${i}`, field.value || "", (v) => {
+                        addTextWithPicker(`data_value_${gen}_${i}`, field.value || "", (v) => {
                             this.data_fields[i].value = v;
                         }, "value (text or #id:widget)");
 
-                        const delBtn = this.addWidget("button", `data_del_${i}`, null, () => {
+                        const delBtn = this.addWidget("button", `data_del_${gen}_${i}`, null, () => {
                             this.data_fields.splice(i, 1);
                             this.buildUI();
 							this.setDirtyCanvas(true, true);  // ← forcer affichage
@@ -612,11 +614,11 @@ nodeType.prototype.startPicking = function(targetWidget) {
                 if (!lorasCollapsed) {
                     if (!this.properties.loras_extracts) this.properties.loras_extracts = [];
                     for (let i = 0; i < this.properties.loras_extracts.length; i++) {
-                        addTextWithPicker(`lora ${i}`, this.properties.loras_extracts[i], (v) => {
+                        addTextWithPicker(`lora_${gen}_${i}`, this.properties.loras_extracts[i], (v) => {
                             this.properties.loras_extracts[i] = v;
-                        });
+                        }, `lora ${i}`);
 
-                        const delBtn = this.addWidget("button", `lora_del_${i}`, null, () => {
+                        const delBtn = this.addWidget("button", `lora_del_${gen}_${i}`, null, () => {
                             this.properties.loras_extracts.splice(i, 1);
                             this.buildUI();
                         });
@@ -641,22 +643,22 @@ nodeType.prototype.startPicking = function(targetWidget) {
                     for (let i = 0; i < this.text_replace_pairs.length; i++) {
                         const pair = this.text_replace_pairs[i];
 
-                        const targetWidget = this.addWidget("combo", `replace_target_${i}`, pair.target || "", (v) => {
+                        const targetWidget = this.addWidget("combo", `replace_target_${gen}_${i}`, pair.target || "", (v) => {
                             this.text_replace_pairs[i].target = v;
                         }, { values: allFields });
                         targetWidget.label = "target";
 
-                        const inWidget = this.addWidget("text", `replace_in_${i}`, pair.input, (v) => {
+                        const inWidget = this.addWidget("text", `replace_in_${gen}_${i}`, pair.input, (v) => {
                             this.text_replace_pairs[i].input = v;
                         });
                         inWidget.label = "in";
 
-                        const outWidget = this.addWidget("text", `replace_out_${i}`, pair.output, (v) => {
+                        const outWidget = this.addWidget("text", `replace_out_${gen}_${i}`, pair.output, (v) => {
                             this.text_replace_pairs[i].output = v;
                         });
                         outWidget.label = "out";
 
-                        const delBtn = this.addWidget("button", `replace_del_${i}`, null, () => {
+                        const delBtn = this.addWidget("button", `replace_del_${gen}_${i}`, null, () => {
                             this.text_replace_pairs.splice(i, 1);
                             this.buildUI();
                         });
