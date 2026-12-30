@@ -175,7 +175,7 @@ class FileNaming:
             if scheduler:
                 sampler_str += f" {scheduler}"
             params_parts.append(sampler_str)
-        if cfg:
+        if cfg is not None and cfg != "":
             params_parts.append(f"CFG scale: {cfg}")
         if seed is not None:
             params_parts.append(f"Seed: {seed}")

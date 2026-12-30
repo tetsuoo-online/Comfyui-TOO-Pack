@@ -4,7 +4,7 @@ import comfy.sd
 import comfy.utils
 
 
-class LoraQueueHelper:
+class TOOLoraQueueHelper:
     @classmethod
     def INPUT_TYPES(cls):
         return {
@@ -53,7 +53,7 @@ class LoraQueueHelper:
         return (models, clips, infos)
 
 
-class LoraListHelper:
+class TOOLoraListHelper:
     """Lists all LoRAs, optionally filtered by folder. Compatible with ViewCombo."""
 
     @classmethod
@@ -70,6 +70,7 @@ class LoraListHelper:
         return {
             "required": {
                 "folder_filter": (folders,),
+                "show_result": ("BOOLEAN", {"default": True}),
             },
         }
 
@@ -77,8 +78,9 @@ class LoraListHelper:
     RETURN_NAMES = ("lora_list",)
     FUNCTION = "list_loras"
     CATEGORY = "🔵TOO-Pack/utils"
+    OUTPUT_NODE = True
 
-    def list_loras(self, folder_filter):
+    def list_loras(self, folder_filter, show_result=True):
         all_loras = folder_paths.get_filename_list("loras")
         if folder_filter == "All":
             filtered = all_loras
@@ -87,15 +89,16 @@ class LoraListHelper:
                 l for l in all_loras
                 if l.startswith(folder_filter + os.sep) or l.startswith(folder_filter + "/")
             ]
-        return ("\n".join(filtered),)
+        result = "\n".join(filtered)
+        return {"ui": {"too_lora_list": [result]}, "result": (result,)}
 
 
 NODE_CLASS_MAPPINGS = {
-    "LoraQueueHelper": LoraQueueHelper,
-    "LoraListHelper": LoraListHelper,
+    "TOOLoraQueueHelper": TOOLoraQueueHelper,
+    "TOOLoraListHelper": TOOLoraListHelper,
 }
 
 NODE_DISPLAY_NAME_MAPPINGS = {
-    "LoraQueueHelper": "Lora Queue Helper",
-    "LoraListHelper": "Lora List Helper",
+    "TOOLoraQueueHelper": "TOO Lora Queue Helper",
+    "TOOLoraListHelper": "TOO Lora List Helper",
 }
